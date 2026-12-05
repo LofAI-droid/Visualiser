@@ -88,6 +88,16 @@
     zoomback: (b, e) => tone(b, e.t, e.dur || 1, (u) => 700 + 900 * Math.sin(u * Math.PI), 'sin', 0.06, { rel: 0.2 }),
     boom: (b, e) => { noise(b, e.t, 2.2, 0.6, { lp: (u) => 0.4 - 0.35 * u, decay: 1.8 }); tone(b, e.t, 1.2, (u) => 70 - 35 * u, 'sin', 0.6, { decay: 3 }); },
     blink: (b, e) => tone(b, e.t, 0.04, mtof(96), 'sq', 0.03, { duty: 0.5 }),
+    zip: (b, e) => tone(b, e.t, 0.3, (u) => 400 + 1400 * u, 'sq', 0.05, { duty: 0.15, rel: 0.05 }),
+    jump: (b, e) => tone(b, e.t, 0.18, (u) => 300 + 600 * u, 'sq', 0.06, { duty: 0.5 }),
+    thud: (b, e) => { noise(b, e.t, 0.4, 0.4, { lp: 0.2, decay: 9 }); tone(b, e.t, 0.3, (u) => 110 - 60 * u, 'sin', 0.45, { decay: 8 }); },
+    rain: (b, e) => noise(b, e.t, e.dur || 10, 0.07, { lp: 0.6, hp: true }),
+    pop: (b, e) => tone(b, e.t, 0.06, (u) => 900 - 500 * u, 'sq', 0.06, { duty: 0.5 }),
+    glitch: (b, e) => { for (let i = 0; i < 6; i++) tone(b, e.t + i * 0.04, 0.035, 200 + ((i * 737) % 1800), 'sq', 0.05, { duty: 0.3 }); },
+    error: (b, e) => { tone(b, e.t, 0.15, mtof(81), 'sq', 0.07, { duty: 0.5 }); tone(b, e.t + 0.17, 0.3, mtof(76), 'sq', 0.07, { duty: 0.5 }); },
+    click: (b, e) => noise(b, e.t, 0.03, 0.15, { lp: 0.6, decay: 80 }),
+    deletes: (b, e) => { const n = e.dur || 16; for (let i = 0; i < n; i++) tone(b, e.t + i * 0.08, 0.05, mtof(96 - i), 'sq', 0.04, { duty: 0.5 }); },
+    peck: (b, e) => { for (let i = 0; i < 3; i++) noise(b, e.t + i * 0.09, 0.02, 0.12, { lp: 0.7, decay: 90 }); },
     crumble: (b, e) => { for (let i = 0; i < 26; i++) noise(b, e.t + i * 0.035 + (i % 3) * 0.01, 0.03, 0.06, { lp: 0.5, decay: 60 }); },
   };
 

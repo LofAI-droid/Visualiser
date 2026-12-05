@@ -100,7 +100,7 @@
     c.save();
     if (o.alpha != null) c.globalAlpha = o.alpha;
     c.translate(x, y);
-    if (sc !== 1) { c.translate(60, 85); c.scale(sc, sc); c.translate(-60, -85); }
+    if (sc !== 1 || o.rot) { c.translate(60, 85); c.rotate(((o.rot || 0) * Math.PI) / 180); c.scale(sc, sc); c.translate(-60, -85); }
     if (o.shadow !== false) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(10, 168, 100, 10); }
     const f = o.frame || 0;
     c.drawImage(spr('w-' + pal + '-' + (o.front ? 'front' : f), walkerMap(f, o.front), P, 10), 0, 0);
@@ -275,8 +275,8 @@
     c.drawImage(L.gs, Math.round(off(V.near, 80)), 850 + Math.round(camY));
     layer(c, L.dc, off(V.near, W), Math.round(camY));
   }
-  function drawSky(c, night) {
-    const sky = mix(C.skyN, C.sky, night), lo = mix(C.skyloN, C.skylo, night);
+  function drawSky(c, night, cols) {
+    const sky = mix(C.skyN, cols ? cols[0] : C.sky, night), lo = mix(C.skyloN, cols ? cols[1] : C.skylo, night);
     const bands = [[0, 0.46, sky], [0.46, 0.58, mix(sky, lo, 0.66)], [0.58, 0.66, mix(sky, lo, 0.33)], [0.66, 1, lo]];
     for (const [y0, y1, col] of bands) { c.fillStyle = col; c.fillRect(0, Math.round(y0 * H), W, Math.ceil((y1 - y0) * H)); }
   }
@@ -407,18 +407,21 @@
     const [shx, shy] = shakeAt(ep, t);
     c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
     if (shx || shy) { c.translate(W / 2 + shx, H / 2 + shy); c.scale(1.05, 1.05); c.translate(-W / 2, -H / 2); }
-    drawSky(c, S.night);
+    drawSky(c, S.night, ep.sky);
     drawStars(c, t, S.night, ep.moon === false ? null : { x: 1650, y: 120 + 400 * (1 - S.night) });
-    if (S.night > 0) {
+    const tints = [];
+    if (S.night > 0) tints.push([C.night, S.night * 0.62]);
+    if (ep.tint) tints.push(ep.tint(t, S));
+    if (tints.length) {
       const sc = scratch.getContext('2d');
       sc.imageSmoothingEnabled = false;
       sc.clearRect(0, 0, W, H);
       drawLand(sc, S.pos, S.camY);
       sc.globalCompositeOperation = 'source-atop';
-      sc.globalAlpha = S.night * 0.62; sc.fillStyle = C.night; sc.fillRect(0, 0, W, H);
+      for (const [col, al] of tints) { sc.globalAlpha = al; sc.fillStyle = col; sc.fillRect(0, 0, W, H); }
       sc.globalAlpha = 1; sc.globalCompositeOperation = 'source-over';
       c.drawImage(scratch, 0, 0);
-      if (ep.flies) drawFlies(c, t, S.night);
+      if (ep.flies && S.night > 0) drawFlies(c, t, S.night);
     } else drawLand(c, S.pos, S.camY);
     if (ep.back) ep.back(c, t, S);
     if (!ep.hide || !ep.hide(t, S)) {

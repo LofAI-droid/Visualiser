@@ -12,6 +12,7 @@ const { chromium } = require('playwright');
 const dir = __dirname;
 require(path.join(dir, 'engine.js'));
 require(path.join(dir, 'episodes.js'));
+require(path.join(dir, 'episodes2.js'));
 const A = require(path.join(dir, 'audio.js'));
 const M = globalThis.MANNETJE;
 
@@ -32,7 +33,7 @@ fs.mkdirSync(out, { recursive: true });
     if (stills) {
       const sd = path.join(out, 'stills');
       fs.mkdirSync(sd, { recursive: true });
-      for (const t of [1, 3, 8, 12, 14, 15.8, 16.5, 17, 18.3, 19, 20, 22, 25.5, 28.5, 29.9]) {
+      for (const t of [1, 3, 8, 10.5, 12, 13.2, 14, 15.2, 15.8, 16.5, 17, 18.3, 18.7, 19.1, 20, 20.3, 21, 22, 25.5, 28.5]) {
         fs.writeFileSync(path.join(sd, name + '-' + t.toFixed(1) + '.png'), Buffer.from((await grab(t)).split(',')[1], 'base64'));
       }
       console.log('stills', name);
