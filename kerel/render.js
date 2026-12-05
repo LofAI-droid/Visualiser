@@ -20,17 +20,30 @@ fs.mkdirSync(out, { recursive: true });
   }
   const wavFile = path.join(out, 'kerel.wav');
   fs.writeFileSync(wavFile, Buffer.from(A.wav(A.synth(K.soundPlan()))));
+  // render in parallel parts (JPEG frames are much faster than PNG), then join them and add the sound
+  const n = K.DUR * K.FPS, parts = +(process.env.PARTS || 3), per = Math.ceil(n / parts);
+  const part = async (k) => {
+    const pg = k === 0 ? page : await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    if (k) await pg.goto('file://' + path.join(dir, 'index.html') + '?render');
+    const file = path.join(out, 'part' + k + '.mp4');
+    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(K.FPS), '-i', '-',
+      '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', file], { stdio: ['pipe', 'inherit', 'inherit'] });
+    const done = new Promise((res, rej) => ff.on('close', (code) => (code ? rej(new Error('ffmpeg ' + code)) : res())));
+    for (let i = k * per; i < Math.min(n, (k + 1) * per); i++) {
+      const url = await pg.evaluate((tt) => { window.renderAt(tt); return document.getElementById('cv').toDataURL('image/jpeg', 0.95); }, i / K.FPS);
+      if (!ff.stdin.write(Buffer.from(url.split(',')[1], 'base64'))) await new Promise((r) => ff.stdin.once('drain', r));
+      if (i % 150 === 0) console.log('frame ' + i + '/' + n);
+    }
+    ff.stdin.end(); await done; return file;
+  };
+  const files = await Promise.all([...Array(parts).keys()].map(part));
+  const list = path.join(out, 'parts.txt');
+  fs.writeFileSync(list, files.map((f) => "file '" + f + "'").join('\n'));
   const mp4 = path.join(out, 'kerel.mp4');
-  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(K.FPS), '-i', '-', '-i', wavFile,
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-t', String(K.DUR), '-movflags', '+faststart', mp4], { stdio: ['pipe', 'inherit', 'inherit'] });
-  const done = new Promise((res, rej) => ff.on('close', (code) => (code ? rej(new Error('ffmpeg ' + code)) : res())));
-  const n = K.DUR * K.FPS;
-  for (let i = 0; i < n; i++) {
-    const buf = Buffer.from((await grab(i / K.FPS, 'image/png')).split(',')[1], 'base64');
-    if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
-    if (i % 150 === 0) console.log(Math.round((i / n) * 100) + '%');
-  }
-  ff.stdin.end(); await done; fs.unlinkSync(wavFile);
+  await new Promise((res, rej) => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-i', wavFile,
+    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-t', String(K.DUR), '-movflags', '+faststart', mp4], { stdio: 'inherit' })
+    .on('close', (code) => (code ? rej(new Error('ffmpeg ' + code)) : res())));
+  [...files, list, wavFile].forEach((f) => fs.unlinkSync(f));
   console.log('-> ' + path.relative(process.cwd(), mp4));
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
