@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KEREL — zandanimatie</title>
+<style>
+  body { margin:0; background:#120b06; color:#f3e6cf; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif }
+  main { max-width:1280px; margin:auto; padding:24px 3.5vw 50px }
+  h1 { font-size:18px; letter-spacing:.12em; margin:0 0 4px } p { margin:0 0 18px; color:#c9b79c }
+  .stage { aspect-ratio:16/9; border:1px solid #3a2a1c; background:#000 } canvas { width:100%; height:100%; display:block }
+  .bar { display:flex; gap:10px; align-items:center; margin-top:14px }
+  button { font:inherit; font-size:12px; color:#f3e6cf; background:transparent; border:1px solid #6b5338; border-radius:5px; padding:8px 13px; cursor:pointer }
+  button:hover { background:#2a1d12 } input[type=range] { flex:1; accent-color:#e9b872 }
+  .time { font-variant-numeric:tabular-nums; color:#c9b79c; font-size:12px; min-width:84px; text-align:right }
+  a { color:#e9b872 }
+</style>
+</head>
+<body>
+<main>
+  <h1>KEREL</h1>
+  <p>Een cool mannetje in zand op glas: hij kijkt je aan, laat zijn zonnebril zakken, draait aan het rad van de jukebox en danst. <a href="videos/kerel.mp4" download>MP4 downloaden</a></p>
+  <div class="stage"><canvas id="cv" width="1920" height="1080"></canvas></div>
+  <div class="bar">
+    <button id="play">▶ Afspelen</button><button id="snd">Geluid: aan</button>
+    <input id="scrub" type="range" min="0" max="30" step="0.001" value="0"><span class="time" id="time">0.0 / 30.0 s</span>
+  </div>
+</main>
+<script src="kerel.js"></script>
+<script src="audio.js"></script>
+<script>
+(() => {
+  const K = window.KEREL, A = window.KEREL_AUDIO, c = document.getElementById('cv').getContext('2d');
+  window.renderAt = (t) => K.frame(c, t);
+  if (new URLSearchParams(location.search).has('render')) return;
+  let t = 0, playing = false, last = 0, sound = true, ac = null, src = null, buf = null;
+  const play = document.getElementById('play'), scrub = document.getElementById('scrub'), time = document.getElementById('time');
+  const draw = () => { K.frame(c, t); scrub.value = t; time.textContent = t.toFixed(1) + ' / 30.0 s'; };
+  function startAudio() {
+    stopAudio(); if (!sound || !playing) return;
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (!buf) { const d = A.synth(K.soundPlan()); buf = ac.createBuffer(1, d.length, A.SR); buf.copyToChannel(d, 0); }
+    src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.start(0, t);
+  }
+  function stopAudio() { if (src) { try { src.stop(); } catch (e) {} src = null; } }
+  function toggle() { playing = !playing; play.textContent = playing ? '❚❚ Pauze' : '▶ Afspelen'; last = performance.now(); if (playing) { if (t >= 30) t = 0; startAudio(); requestAnimationFrame(loop); } else stopAudio(); }
+  function loop(now) { if (!playing) return; t += (now - last) / 1000; last = now; if (t >= 30) { t = 30; draw(); toggle(); return; } draw(); requestAnimationFrame(loop); }
+  play.onclick = toggle;
+  document.getElementById('snd').onclick = (e) => { sound = !sound; e.target.textContent = 'Geluid: ' + (sound ? 'aan' : 'uit'); sound ? startAudio() : stopAudio(); };
+  scrub.oninput = () => { t = +scrub.value; draw(); if (playing) startAudio(); };
+  draw();
+})();
+</script>
+</body>
+</html>
