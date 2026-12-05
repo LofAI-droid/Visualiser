@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// Renders every episode to a 30 s MP4 (1920x1080, 30 fps, with sound) in mannetje/videos/.
+//   node mannetje/render.js            -> all episodes
+//   node mannetje/render.js 1 3        -> only episodes 1 and 3
+//   node mannetje/render.js --stills 2 -> a few PNG stills of episode 2 (for checking)
+// Needs: Playwright (Chromium) and ffmpeg.
+const path = require('path');
+const fs = require('fs');
+const { spawn } = require('child_process');
+const { chromium } = require('playwright');
+
+const dir = __dirname;
+require(path.join(dir, 'engine.js'));
+require(path.join(dir, 'episodes.js'));
+const A = require(path.join(dir, 'audio.js'));
+const M = globalThis.MANNETJE;
+
+const args = process.argv.slice(2);
+const stills = args.includes('--stills');
+const only = args.filter((x) => /^\d+$/.test(x)).map(Number);
+const list = M.episodes.filter((e) => !only.length || only.includes(e.n));
+const out = path.join(dir, 'videos');
+fs.mkdirSync(out, { recursive: true });
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await page.goto('file://' + path.join(dir, 'index.html') + '?render');
+  for (const ep of list) {
+    const idx = M.episodes.indexOf(ep), name = ep.n + '-' + ep.id;
+    const grab = (t) => page.evaluate(([i, tt]) => { window.renderAt(i, tt); return document.getElementById('cv').toDataURL('image/png'); }, [idx, t]);
+    if (stills) {
+      const sd = path.join(out, 'stills');
+      fs.mkdirSync(sd, { recursive: true });
+      for (const t of [1, 3, 8, 12, 14, 15.8, 16.5, 17, 18.3, 19, 20, 22, 25.5, 28.5, 29.9]) {
+        fs.writeFileSync(path.join(sd, name + '-' + t.toFixed(1) + '.png'), Buffer.from((await grab(t)).split(',')[1], 'base64'));
+      }
+      console.log('stills', name);
+      continue;
+    }
+    const wavFile = path.join(out, name + '.wav');
+    fs.writeFileSync(wavFile, Buffer.from(A.wav(A.synth(M.soundPlan(ep)))));
+    const mp4 = path.join(out, name + '.mp4');
+    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(M.FPS), '-i', '-', '-i', wavFile,
+      '-c:v', 'libx264', '-preset', 'medium', '-tune', 'animation', '-crf', '20', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-b:a', '160k', '-t', String(M.DUR), '-movflags', '+faststart', mp4], { stdio: ['pipe', 'inherit', 'inherit'] });
+    const done = new Promise((res, rej) => ff.on('close', (code) => (code ? rej(new Error('ffmpeg ' + code)) : res())));
+    const n = M.DUR * M.FPS;
+    for (let i = 0; i < n; i++) {
+      const buf = Buffer.from((await grab(i / M.FPS)).split(',')[1], 'base64');
+      if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
+      if (i % 150 === 0) process.stdout.write('\r' + name + ' ' + Math.round((i / n) * 100) + '%  ');
+    }
+    ff.stdin.end();
+    await done;
+    fs.unlinkSync(wavFile);
+    console.log('\r' + name + ' -> ' + path.relative(process.cwd(), mp4));
+  }
+  await browser.close();
+})().catch((e) => { console.error(e); process.exit(1); });

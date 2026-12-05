@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De Eeuwige Wandelaar — Afleveringen</title>
+<style>
+  :root { --bg:#0c0d0f; --panel:#151719; --edge:#303338; --muted:#888d94; --text:#f4f2ec; --cream:#F3E6A6; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif }
+  header { padding:22px 3.5vw; border-bottom:1px solid var(--edge); display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap }
+  h1 { margin:0; font-size:18px; font-weight:600; letter-spacing:.04em }
+  header p { margin:2px 0 0; color:var(--muted); font-size:12px }
+  main { max-width:1280px; margin:auto; padding:24px 3.5vw 60px }
+  .stage { position:relative; width:100%; aspect-ratio:16/9; background:#000; border:1px solid var(--edge) }
+  canvas { width:100%; height:100%; display:block; image-rendering:pixelated }
+  .bar { display:flex; gap:10px; align-items:center; margin:14px 0 22px; flex-wrap:wrap }
+  button { font:inherit; font-size:12px; color:var(--text); background:transparent; border:1px solid #45484d; border-radius:5px; padding:8px 13px; cursor:pointer }
+  button:hover { background:#24272b }
+  button.on { background:var(--cream); color:#1a1612; border-color:var(--cream) }
+  input[type=range] { flex:1; min-width:160px; accent-color:var(--cream) }
+  .time { font-variant-numeric:tabular-nums; color:var(--muted); font-size:12px; min-width:84px; text-align:right }
+  .eps { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px }
+  .ep { text-align:left; padding:12px; border-radius:6px; background:var(--panel); border:1px solid #2a2d31 }
+  .ep b { display:block; font-weight:600; font-size:13px; margin-top:3px }
+  .ep small { color:var(--muted); font-size:11px }
+  .ep a { display:inline-block; margin-top:8px; color:#c9d6cf; font-size:11px }
+  .ep.on { border-color:var(--cream) }
+  @media (max-width:800px) { .eps { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>DE EEUWIGE WANDELAAR</h1><p>Hij wandelt, hij groet, en dan… loopt het telkens absurd af. Vijf afleveringen van 30 seconden.</p></div>
+</header>
+<main>
+  <div class="stage"><canvas id="cv" width="1920" height="1080"></canvas></div>
+  <div class="bar">
+    <button id="play">▶ Afspelen</button>
+    <button id="snd">Geluid: aan</button>
+    <input id="scrub" type="range" min="0" max="30" step="0.001" value="0">
+    <span class="time" id="time">0.0 / 30.0 s</span>
+  </div>
+  <div class="eps" id="eps"></div>
+</main>
+<script src="engine.js"></script>
+<script src="episodes.js"></script>
+<script src="audio.js"></script>
+<script>
+(() => {
+  const M = window.MANNETJE, A = window.MANNETJE_AUDIO;
+  const cv = document.getElementById('cv'), c = cv.getContext('2d');
+  const q = new URLSearchParams(location.search);
+  // Offline renderer hook: draw one exact frame.
+  window.renderAt = (i, t) => M.frame(c, M.episodes[i], t);
+  if (q.has('render')) return;
+
+  let ep = 0, t = 0, playing = false, last = 0, sound = true, ac = null, src = null;
+  const bufs = {};
+  const playBtn = document.getElementById('play'), scrub = document.getElementById('scrub'), time = document.getElementById('time');
+
+  const list = document.getElementById('eps');
+  M.episodes.forEach((e, i) => {
+    const b = document.createElement('div');
+    b.className = 'ep'; b.tabIndex = 0;
+    b.innerHTML = '<small>Aflevering ' + e.n + '</small><b>' + e.title + '</b><a href="videos/' + e.n + '-' + e.id + '.mp4" download>MP4 downloaden</a>';
+    b.onclick = (ev) => { if (ev.target.tagName !== 'A') select(i); };
+    list.appendChild(b);
+  });
+  function select(i) {
+    ep = i; seek(0);
+    [...list.children].forEach((n, k) => n.classList.toggle('on', k === i));
+    if (!playing) toggle();
+  }
+  function audioBuffer() {
+    if (!bufs[ep]) {
+      const data = A.synth(M.soundPlan(M.episodes[ep]));
+      const b = ac.createBuffer(1, data.length, A.SR); b.copyToChannel(data, 0); bufs[ep] = b;
+    }
+    return bufs[ep];
+  }
+  function startAudio() {
+    stopAudio();
+    if (!sound || !playing) return;
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    src = ac.createBufferSource(); src.buffer = audioBuffer(); src.connect(ac.destination); src.start(0, t);
+  }
+  function stopAudio() { if (src) { try { src.stop(); } catch (e) {} src = null; } }
+  function seek(v) { t = v; draw(); if (playing) startAudio(); }
+  function toggle() {
+    playing = !playing; playBtn.textContent = playing ? '❚❚ Pauze' : '▶ Afspelen';
+    last = performance.now();
+    if (playing) { if (t >= 30) t = 0; startAudio(); requestAnimationFrame(loop); } else stopAudio();
+  }
+  function draw() { M.frame(c, M.episodes[ep], t); scrub.value = t; time.textContent = t.toFixed(1) + ' / 30.0 s'; }
+  function loop(now) {
+    if (!playing) return;
+    t += (now - last) / 1000; last = now;
+    if (t >= 30) { t = 30; draw(); toggle(); return; }
+    draw(); requestAnimationFrame(loop);
+  }
+  playBtn.onclick = toggle;
+  document.getElementById('snd').onclick = (e) => { sound = !sound; e.target.textContent = 'Geluid: ' + (sound ? 'aan' : 'uit'); sound ? startAudio() : stopAudio(); };
+  scrub.oninput = () => seek(+scrub.value);
+  [...list.children][0].classList.add('on');
+  draw();
+})();
+</script>
+</body>
+</html>
