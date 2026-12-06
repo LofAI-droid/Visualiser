@@ -5,16 +5,14 @@
 // Alles is een pure functie van de tijd t, zodat speler en renderer exact hetzelfde beeld maken.
 (function (root) {
   'use strict';
-  const W = 1920, H = 1080, FPS = 30, DUR = 30, BPM = 118, BEAT = 60 / BPM;
-  const SEC = [13.0]; for (let i = 1; i <= 5; i++) SEC.push(13.0 + i * 6 * BEAT); // 13, 16.05, 19.10, 22.15, 25.20, 28.25
-  const HITS = [
-    { artist: 'ELVIS', move: 'HIP SHAKE', light: ['#ffd36e', '#f29e4c', '#f3d3a8'] },
-    { artist: 'THE BANGLES', move: 'EGYPTIAN WALK', light: ['#9fe0d0', '#f3d27a', '#c9a0dc'] },
-    { artist: 'MADONNA', move: 'VOGUE', light: ['#f7a8c8', '#c9a0ff', '#ffd9e8'] },
-    { artist: 'PRINCE', move: 'SPIN & SPLIT', light: ['#c29bff', '#8a6bff', '#f0c2ff'] },
-    { artist: 'MICHAEL JACKSON', move: 'MOONWALK', light: ['#f4f4ff', '#9fc3ff', '#ffe9a8'] },
-  ];
-  const INTRO_LIGHT = ['#f0c27a', '#e39aa8', '#8fc9c4'];
+  const W = 1920, H = 1080, FPS = 30, DUR = 30;
+  // The current episode: set by use(ep) before every frame / sound plan.
+  let EP = null, BEAT = 60 / 118, SEC = [], HITS = [], INTRO_LIGHT = [];
+  function use(ep) {
+    if (EP === ep) return;
+    EP = ep; BEAT = 60 / ep.bpm; HITS = ep.hits; INTRO_LIGHT = ep.intro;
+    SEC = [13.0]; for (let i = 1; i <= 5; i++) SEC.push(13.0 + i * 6 * BEAT); // six beats per dance
+  }
   const DARK = '#2b1a0f';
   const FOOT = 960, HIPY = FOOT - 255;
   const JUKE = { x: 1500, y: FOOT, s: 1 };
@@ -38,7 +36,9 @@
 
   // ---------- the body ----------
   const L = { torso: 170, neck: 30, headR: 48, ua: 108, fa: 100, th: 130, sh: 125, sw: 46, hw: 24 };
-  const BASE = { x: 0, y: 0, torso: 0, head: 0, hs: 0, face: 0, la1: -8, la2: 4, ra1: 8, ra2: -4, ll1: -4, ll2: 0, rl1: 4, rl2: 0, gl: 0, brow: 0, wink: 0, toe: 0, sx: 1, rT: null, lT: null, rBend: 1, lBend: -1, finger: 0, smile: 0 };
+  const BASE = { x: 0, y: 0, torso: 0, head: 0, hs: 0, face: 0, la1: -8, la2: 4, ra1: 8, ra2: -4, ll1: -4, ll2: 0, rl1: 4, rl2: 0, gl: 0, brow: 0, wink: 0, toe: 0, sx: 1, rT: null, lT: null, rBend: 1, lBend: -1, finger: 0, smile: 0,
+    comb: 0, bubble: 0, splat: 0, tongue: 0, horns: 0, browL: 0, browR: 0, glint: -1, robo: 0, chew: 0 };
+  const EXTRA = ['comb', 'bubble', 'splat', 'tongue', 'horns', 'browL', 'browR', 'glint', 'robo', 'chew'];
   function ik(S, T, l1, l2, sign) {
     const dx = T[0] - S[0], dy = T[1] - S[1], d = clamp(Math.hypot(dx, dy), 1, l1 + l2 - 0.5), a = Math.atan2(dy, dx);
     const A = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), ang = a + sign * A;
@@ -58,7 +58,9 @@
     if (p.lT) [eL, hL] = ik(sL, p.lT, L.ua, L.fa, p.lBend); else { eL = add(sL, mul(dir(p.la1), L.ua)); hL = add(eL, mul(dir(p.la1 + p.la2), L.fa)); }
     const kL = add(hpL, mul(dir(p.ll1), L.th)), fL = add(kL, mul(dir(p.ll1 + p.ll2), L.sh));
     const kR = add(hpR, mul(dir(p.rl1), L.th)), fR = add(kR, mul(dir(p.rl1 + p.rl2), L.sh));
-    return { hip, neck, sL, sR, hpL, hpR, head, eL, hL, eR, hR, kL, fL, kR, fR, face: p.face, gl: p.gl, brow: p.brow, wink: p.wink, toe: p.toe, sx: p.sx, tilt: p.torso + p.head, finger: p.finger, smile: p.smile };
+    const o = { hip, neck, sL, sR, hpL, hpR, head, eL, hL, eR, hR, kL, fL, kR, fR, face: p.face, gl: p.gl, brow: p.brow, wink: p.wink, toe: p.toe, sx: p.sx, tilt: p.torso + p.head, finger: p.finger, smile: p.smile };
+    for (const k of EXTRA) o[k] = p[k];
+    return o;
   }
   function mixP(A, B, u) {
     const o = {};
@@ -131,7 +133,6 @@
     }
     return pts(Object.assign({}, toe, { head: -8 + 3 * Math.sin(b * 2) }));
   }
-  const DANCES = [elvis, bangles, vogue, prince, mj];
 
   // ---------- the timeline of the main figure ----------
   const glasses = (t) => (t < 5 ? 0 : t < 7.6 ? ease.io(seg(t, 5.0, 5.6)) : 1 - ease.io(seg(t, 7.6, 7.9)));
@@ -149,7 +150,7 @@
   function main(t) {
     if (t < 3.2) return { P: pts(walk(t * 2 * Math.PI, 1)), x: lerp(-260, 760, t / 3.2) };
     if (t < 3.9) return { P: mixP(pts(walk(3.2 * 2 * Math.PI, 1)), pts(front({})), ease.io(seg(t, 3.2, 3.9))), x: 760 };
-    if (t < 9.4) return { P: acting(t), x: 760 };
+    if (t < 9.4) return { P: EP.gag(t), x: 760 };
     if (t < 10.5) {
       const u = seg(t, 9.4, 10.5), turn = ease.io(seg(t, 9.4, 9.7));
       return { P: mixP(pts(front({})), pts(walk(t * 2 * Math.PI, 1)), turn), x: lerp(760, 1215, ease.smooth(u)) };
@@ -173,9 +174,9 @@
     let k = 0;
     while (k < 4 && t >= SEC[k + 1]) k++;
     const b = Math.min((t - SEC[k]) / BEAT, k === 4 ? 99 : 6);
-    const cur = DANCES[k](b);
+    const cur = HITS[k].dance(b);
     if (b < 0.35) {
-      const prev = k === 0 ? pts(COOL) : DANCES[k - 1](6);
+      const prev = k === 0 ? pts(COOL) : HITS[k - 1].dance(6);
       return mixP(prev, cur, ease.io(b / 0.35));
     }
     return cur;
@@ -254,6 +255,8 @@
       if (style.hair === 'long') { c.beginPath(); c.ellipse(-f * 8, 10, 62, 84, 0, 0, 7); c.fill(); }
       if (style.hair === 'pony') { c.beginPath(); c.ellipse(-48 - f * 10, 10, 18, 56, 0.3, 0, 7); c.fill(); }
       if (style.hair === 'bob') { c.beginPath(); c.ellipse(0, -4, 60, 60, 0, 0, 7); c.fill(); }
+      if (style.hair === 'beehive') { c.beginPath(); c.ellipse(0, -62, 46, 58, 0, 0, 7); c.fill(); }
+      if (style.hair === 'mohawk') { c.beginPath(); for (let i = 0; i < 5; i++) { const a = (-150 + i * 30) * d2r; c.moveTo(Math.cos(a) * 30, Math.sin(a) * 30 - 20); c.lineTo(Math.cos(a) * 96, Math.sin(a) * 96 - 20); } c.lineWidth = 16; c.stroke(); }
       if (Math.abs(f) > 0.35) { c.beginPath(); c.arc(Math.sign(f) * (hr - 2), 4, 14, 0, 7); c.fill(); }
       c.restore();
     } else if (phase === 'carve') {
@@ -266,7 +269,10 @@
       c.save(); c.translate(P.head[0], P.head[1]); c.rotate(P.tilt * d2r);
       if (Math.abs(f) > 0.35) { c.beginPath(); c.arc(Math.sign(f) * (hr - 2), 4, 9, 0, 7); c.fill(); }
       c.restore();
-      if (P.finger > 0.5) { // a pointing / snapping finger
+      if (P.horns > 0.5) { // rock horns: index and pinky up
+        c.lineWidth = 9;
+        for (const dx of [-11, 11]) { c.beginPath(); c.moveTo(P.hR[0] + dx, P.hR[1] - 4); c.lineTo(P.hR[0] + dx * 1.3, P.hR[1] - 36); c.stroke(); }
+      } else if (P.finger > 0.5) { // a pointing / snapping finger
         const d = [P.hR[0] - P.eR[0], P.hR[1] - P.eR[1]], n = Math.hypot(d[0], d[1]) || 1;
         c.lineWidth = 10; c.beginPath(); c.moveTo(P.hR[0], P.hR[1]); c.lineTo(P.hR[0] + (d[0] / n) * 26, P.hR[1] + (d[1] / n) * 26); c.stroke();
       }
@@ -284,6 +290,12 @@
       const mid = mixP({ a: P.neck }, { a: P.hip }, 0.55).a;
       c.beginPath(); c.moveTo(lerp(P.neck[0], P.sL[0], 0.45), P.neck[1] + 4); c.lineTo(mid[0], mid[1]); c.lineTo(lerp(P.neck[0], P.sR[0], 0.45), P.neck[1] + 4); c.stroke();
       c.lineWidth = 7; c.beginPath(); c.moveTo(P.hpL[0], P.hpL[1] - 6); c.lineTo(P.hpR[0], P.hpR[1] - 6); c.stroke();
+      if (P.comb > 0.5) { // a pocket comb
+        c.save(); c.translate(P.hR[0], P.hR[1]); c.rotate(-0.2);
+        c.fillRect(-34, -16, 68, 9);
+        for (let x = -32; x <= 32; x += 7) c.fillRect(x, -8, 3, 13);
+        c.restore();
+      }
       // face
       c.save(); c.translate(P.head[0], P.head[1]); c.rotate(P.tilt * d2r);
       const prof = Math.abs(f), ex = (k) => f * 22 + k * 18 * (1 - prof);
@@ -294,11 +306,18 @@
           const closed = i === 0 && P.wink > 0.5 && eyes.length === 2;
           c.lineWidth = 4;
           if (closed) { c.beginPath(); c.moveTo(x - 9, -10); c.quadraticCurveTo(x, -5, x + 9, -10); c.stroke(); }
+          else if (P.robo > 0.5) { c.fillRect(x - 8, -16, 16, 12); c.save(); c.globalCompositeOperation = 'destination-out'; c.fillRect(x - 4, -13, 6, 6); c.restore(); }
           else { c.beginPath(); c.ellipse(x, -10, 8, 5, 0, 0, 7); c.stroke(); c.beginPath(); c.arc(x + f * 2, -10, 3.2, 0, 7); c.fill(); }
         });
         c.lineWidth = 4;
-        eyes.forEach((x) => { c.beginPath(); c.moveTo(x - 10, -24 - P.brow * 7); c.quadraticCurveTo(x, -28 - P.brow * 10, x + 10, -24 - P.brow * 7); c.stroke(); });
+        eyes.forEach((x, i) => { const br = P.brow + (eyes.length === 2 ? (i ? P.browR : P.browL) : Math.max(P.browL, P.browR)); c.beginPath(); c.moveTo(x - 10, -24 - br * 7); c.quadraticCurveTo(x, -28 - br * 10, x + 10, -24 - br * 7); c.stroke(); });
         eyes.forEach((x) => { c.beginPath(); c.roundRect ? c.roundRect(x - 15, gy - gh / 2, 30, gh, 6) : c.rect(x - 15, gy - gh / 2, 30, gh); c.fill(); });
+        if (P.glint >= 0 && P.glint <= 1) {
+          c.save(); c.beginPath(); eyes.forEach((x) => c.rect(x - 15, gy - gh / 2, 30, gh)); c.clip();
+          c.globalCompositeOperation = 'destination-out'; c.lineWidth = 7;
+          const gx = lerp(-70, 70, P.glint); c.beginPath(); c.moveTo(gx - 10, gy + 14); c.lineTo(gx + 10, gy - 14); c.stroke();
+          c.restore();
+        }
         c.lineWidth = 4;
         if (eyes.length === 2) { c.beginPath(); c.moveTo(eyes[0] + 14, gy - 4); c.lineTo(eyes[1] - 14, gy - 4); c.stroke(); }
         else { c.beginPath(); c.moveTo(eyes[0] - 15 * Math.sign(f), gy - 4); c.lineTo(-Math.sign(f) * 30, gy - 8); c.stroke(); }
@@ -306,7 +325,31 @@
         eyes.forEach((x) => { c.beginPath(); c.arc(x, -8, 4.5, 0, 7); c.fill(); });
       }
       c.lineWidth = 4; const mx = f * 14;
-      c.beginPath(); c.moveTo(mx - 11, 24); c.quadraticCurveTo(mx, 28 + 5 * P.smile, mx + 12, 20 - 2 * P.smile); c.stroke();
+      const carve = (fn) => { c.save(); c.globalCompositeOperation = 'destination-out'; fn(); c.restore(); };
+      if (P.tongue > 0.05 || P.chew > 0.05) {
+        const open = Math.max(P.tongue, P.chew);
+        c.beginPath(); c.ellipse(mx, 24, 13, 4 + 7 * open, 0, 0, 7); c.fill();
+        if (P.tongue > 0.05) {
+          const tl = 26 * P.tongue;
+          c.beginPath(); c.ellipse(mx, 30 + tl / 2, 11, tl / 2 + 5, 0, 0, 7); c.fill();
+          carve(() => { c.beginPath(); c.ellipse(mx, 30 + tl / 2, 7, tl / 2 + 1, 0, 0, 7); c.fill(); });
+          c.lineWidth = 2.5; c.beginPath(); c.moveTo(mx, 30); c.lineTo(mx, 30 + tl * 0.7); c.stroke();
+        }
+      } else {
+        c.beginPath(); c.moveTo(mx - 11, 24); c.quadraticCurveTo(mx, 28 + 5 * P.smile, mx + 12, 20 - 2 * P.smile); c.stroke();
+      }
+      if (P.bubble > 2) { // a bubble of chewing gum
+        const R = P.bubble;
+        c.beginPath(); c.arc(mx, 26 + R * 0.55, R + 5, 0, 7); c.fill();
+        carve(() => { c.beginPath(); c.arc(mx, 26 + R * 0.55, R, 0, 7); c.fill(); });
+        c.lineWidth = 3.5; c.beginPath(); c.arc(mx - R * 0.35, 26 + R * 0.2, R * 0.4, Math.PI * 1.1, Math.PI * 1.45); c.stroke();
+      }
+      if (P.splat > 0.05) { // the popped bubble, all over his face
+        const k = P.splat, blob = (rr) => { c.beginPath(); for (let i = 0; i <= 14; i++) { const a = (i / 14) * 2 * Math.PI, r = rr * (1 + 0.22 * Math.sin(i * 2.7) + 0.12 * Math.cos(i * 5.1)); c.lineTo(Math.cos(a) * r * 1.15, 4 + Math.sin(a) * r * 0.9); } c.closePath(); };
+        blob(46 * k + 5); c.fill(); carve(() => { blob(46 * k); c.fill(); });
+        c.lineWidth = 3; for (const dx of [-16, 16]) { c.beginPath(); c.arc(dx, -6, 5, 0, 7); c.stroke(); }
+        c.beginPath(); c.moveTo(-8, 22); c.quadraticCurveTo(0, 16, 8, 22); c.stroke();
+      }
       // hair on top
       if (style.hair === 'quiff') {
         c.beginPath(); c.ellipse(-f * 4, -36, 50, 20, 0, Math.PI, 2 * Math.PI); c.fill();
@@ -316,8 +359,11 @@
         c.beginPath(); c.ellipse(0, -30, 52, 26, 0, Math.PI, 2 * Math.PI); c.fill(); c.fillRect(-4 + f * 30, -36, 56 * (f >= 0 ? 1 : -1), 9);
       } else if (style.hair === 'long' || style.hair === 'bob') {
         c.beginPath(); c.ellipse(0, -32, 52, 22, 0, Math.PI, 2 * Math.PI); c.fill();
-      } else if (style.hair === 'pony') {
+      } else if (style.hair === 'pony' || style.hair === 'beehive') {
         c.beginPath(); c.ellipse(0, -34, 50, 20, 0, Math.PI, 2 * Math.PI); c.fill();
+      } else if (style.hair === 'headband') {
+        c.beginPath(); c.ellipse(0, -36, 52, 22, 0, Math.PI, 2 * Math.PI); c.fill(); c.fillRect(-50, -30, 100, 9);
+        c.beginPath(); c.moveTo(48, -26); c.lineTo(70, -6); c.lineTo(62, -30); c.fill();
       }
       c.restore();
     }
@@ -350,8 +396,9 @@
       c.beginPath(); c.moveTo(0, cy); c.lineTo(Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke();
       const m = (rot - 72 * i) * d2r;
       c.save(); c.translate(Math.cos(m) * R * 0.6, cy + Math.sin(m) * R * 0.6); c.rotate(m + Math.PI / 2);
-      c.font = 'bold ' + (HITS[i].artist.length > 9 ? 13 : 16) + 'px "DejaVu Sans", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(HITS[i].artist === 'MICHAEL JACKSON' ? 'M. JACKSON' : HITS[i].artist, 0, 0);
+      const lab = HITS[i].short || HITS[i].artist;
+      c.font = 'bold ' + (lab.length > 11 ? 12 : lab.length > 9 ? 13 : 16) + 'px "DejaVu Sans", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(lab, 0, 0);
       c.restore();
     }
     c.beginPath(); c.arc(0, cy, 18, 0, 7); c.fill();
@@ -363,18 +410,15 @@
   }
 
   // ---------- one frame ----------
-  const BACKUP = [
-    { x: 170, style: { hair: 'long' } }, { x: 430, style: { hair: 'afro' } }, { x: 1110, style: { hair: 'cap' } },
-    { x: 1370, style: { hair: 'pony' } }, { x: 1630, style: { hair: 'bob' } },
-  ];
+  const BACKUP_X = [170, 430, 1110, 1370, 1630];
   const BSCALE = 0.62, BFOOT = 830;
   function lightAt(t) {
     let cols = INTRO_LIGHT;
     for (let k = 0; k < 5; k++) if (t >= SEC[k] - 0.25) { const u = seg(t, SEC[k] - 0.25, SEC[k] + 0.25), prev = k === 0 ? INTRO_LIGHT : HITS[k - 1].light; cols = prev.map((c0, i) => mixCol(c0, HITS[k].light[i], u)); }
     return cols;
   }
-  function frame(c, t) {
-    build();
+  function frame(c, t, ep) {
+    use(ep || EPISODES[0]); build();
     const cam = camera(t), m = main(t), J = jukeboxAt(t), k = currentHit(t);
     const beat = t >= SEC[0] ? (t - SEC[0]) / BEAT : 0, pulse = t >= SEC[0] && t < 29 ? 1 + 0.05 * Math.cos(beat * 2 * Math.PI) : 1;
     const fade = 1 - 0.5 * seg(t, 29.2, 30);
@@ -412,7 +456,7 @@
     if (t >= SEC[1]) {
       const u = ease.out(seg(t, SEC[1], SEC[1] + 0.7));
       s.save(); s.beginPath(); s.rect(-500, BFOOT + 40 - 700 * u, 3000, 800); s.clip();
-      for (const bd of BACKUP) {
+      for (const bd of EP.backup.map((hair, i) => ({ x: BACKUP_X[i], style: { hair } }))) {
         const wy = BFOOT - 255 * BSCALE;
         s.globalCompositeOperation = 'source-over'; blur(1.2); figure(s, m.P, bd.x, wy, BSCALE, bd.style, 'dark');
         s.globalCompositeOperation = 'destination-out'; blur(1.4); figure(s, m.P, bd.x, wy, BSCALE, bd.style, 'carve');
@@ -448,19 +492,36 @@
   }
 
   // ---------- sound events for audio.js ----------
-  function soundPlan() {
+  function soundPlan(ep) {
+    use(ep || EPISODES[0]);
     const ev = [];
     const steps = (a, b) => { for (let t = a; t < b; t += 0.5) ev.push({ t, type: 'step' }); };
     steps(0.1, 3.2); steps(9.55, 10.5); steps(11.6, 12.6);
-    ev.push({ t: 3.8, type: 'whoosh' }, { t: 5.0, type: 'slide' }, { t: 5.85, type: 'brow' }, { t: 6.5, type: 'ting' }, { t: 7.6, type: 'click' }, { t: 8.4, type: 'whoosh', p: -1 }, { t: 10.85, type: 'grab' });
+    ev.push({ t: 3.8, type: 'whoosh' }, { t: 8.4, type: 'whoosh', p: -1 }, { t: 10.85, type: 'grab' });
+    for (const e of EP.gagEvents) ev.push(Object.assign({}, e));
     let last = Math.floor(wheelRot(10.8) / 72);
     for (let t = 10.8; t < SEC[0]; t += 1 / 240) { const q = Math.floor(wheelRot(t) / 72); if (q !== last) { ev.push({ t, type: 'tick' }); last = q; } }
     for (let k = 1; k < 5; k++) ev.push({ t: SEC[k], type: 'tick' });
     ev.push({ t: 12.55, type: 'snap' }, { t: SEC[1], type: 'sweep' }, { t: 29.2, type: 'sweep' });
-    return { events: ev, sections: SEC, beat: BEAT };
+    return { events: ev, sections: SEC, beat: BEAT, styles: HITS.map((h) => h.style), key: EP.key || 0, prog: EP.prog || 0 };
   }
 
-  const K = { W, H, FPS, DUR, SEC, BEAT, HITS, frame, soundPlan, main, wheelRot };
+  // ---------- episode 1 ----------
+  const EPISODES = [{
+    n: 1, id: 'kerel', title: 'Kerel', bpm: 118, intro: ['#f0c27a', '#e39aa8', '#8fc9c4'],
+    hits: [
+      { artist: 'ELVIS', move: 'HIP SHAKE', light: ['#ffd36e', '#f29e4c', '#f3d3a8'], dance: elvis, style: 'rnr' },
+      { artist: 'THE BANGLES', move: 'EGYPTIAN WALK', light: ['#9fe0d0', '#f3d27a', '#c9a0dc'], dance: bangles, style: 'newwave' },
+      { artist: 'MADONNA', move: 'VOGUE', light: ['#f7a8c8', '#c9a0ff', '#ffd9e8'], dance: vogue, style: 'dancepop' },
+      { artist: 'PRINCE', move: 'SPIN & SPLIT', light: ['#c29bff', '#8a6bff', '#f0c2ff'], dance: prince, style: 'funk' },
+      { artist: 'MICHAEL JACKSON', short: 'M. JACKSON', move: 'MOONWALK', light: ['#f4f4ff', '#9fc3ff', '#ffe9a8'], dance: mj, style: 'popfunk' },
+    ],
+    gag: acting,
+    gagEvents: [{ t: 5.0, type: 'slide' }, { t: 5.85, type: 'brow' }, { t: 6.5, type: 'ting' }, { t: 7.6, type: 'click' }],
+    backup: ['long', 'afro', 'cap', 'pony', 'bob'],
+  }];
+  const K = { W, H, FPS, DUR, EPISODES, frame, soundPlan, main, wheelRot, use,
+    lib: { pts, mixP, mirror, lerpPose, ease, seg, lerp, clamp, snapU, d2r, glasses, acting } };
   root.KEREL = K;
   if (typeof module !== 'undefined' && module.exports) module.exports = K;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
