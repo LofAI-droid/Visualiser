@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De Eeuwige Wandelaar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: playful, tidy, like a little cinema for one character
+   IDEA the walker's own pixel world: a sky band with the screen in it, a strip of soil holding every episode
+   PICTURE the big player on the sky, framed like a dark pixel television, with the list of endings beside it
+   COLOUR sky #86c5f2, grass #5b9e32, soil #2a1e14, cream #f3e6a6; at night a deep blue sky
+   TYPE Pixelify Sans for titles and numbers, Atkinson Hyperlegible for text
+   LAYOUT laptop: title row, player 2/3 + episode info 1/3, then a grid of 15 cards on soil; phone: title, player, info, cards */
+:root{color-scheme:light dark;--sky:light-dark(#86c5f2,#1c2036);--sky2:light-dark(#b9dcf2,#2b3150);--grass:#5b9e32;--grassdk:#3f7a22;--soil:#2a1e14;--soil2:#3a2b1d;--cream:#f3e6a6;--ink:light-dark(#2a1e14,#f3ecd2);--card:light-dark(#fbf6e3,#33261a);--muted:light-dark(#5c4a38,#cdbf9c)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--soil);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.sky{background:linear-gradient(var(--sky) 0 62%,var(--sky2));padding:clamp(20px,3vw,40px) max(5vw,16px) 0;position:relative}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px;margin-bottom:18px}
+h1{font:700 clamp(32px,5vw,52px)/1.05 "Pixelify Sans",monospace;margin:0;color:light-dark(#1f2f45,#f3e6a6);letter-spacing:-.01em}
+.top p{margin:0;max-width:46ch;color:light-dark(#24384f,#d9dcef)}
+.stage{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.tv{background:var(--soil);padding:10px;border-radius:4px;box-shadow:0 10px 0 var(--grassdk)}
+.tv video{display:block;width:100%;aspect-ratio:16/9;background:#000;image-rendering:pixelated}
+.info{background:var(--card);border-radius:4px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 0 var(--grassdk)}
+.num{font:700 15px "Pixelify Sans",monospace;color:var(--grassdk)}
+:root[data-theme=dark] .num{color:#8ccf5f}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .num{color:#8ccf5f}}
+.info h2{font:700 30px/1.05 "Pixelify Sans",monospace;margin:0}
+.end{font-weight:700}
+.info .txt{margin:0;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+button,.chk{font:700 15px "Atkinson Hyperlegible",sans-serif;min-height:44px;padding:0 14px;border-radius:4px;border:2px solid var(--soil);background:var(--cream);color:#2a1e14;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button:hover{background:#fff4c2}
+button:focus-visible,.card:focus-visible,.chk:focus-within{outline:3px solid #e07a2e;outline-offset:2px}
+.chk{background:transparent;color:var(--ink);border-color:color-mix(in srgb,var(--ink) 40%,transparent)}
+.chk input{width:18px;height:18px;accent-color:var(--grass)}
+.grass{height:28px;margin-top:22px;background:repeating-linear-gradient(90deg,var(--grass) 0 20px,#6fb440 20px 30px,var(--grass) 30px 50px);border-bottom:10px solid var(--grassdk)}
+.soil{padding:28px max(5vw,16px) 56px;background:var(--soil) radial-gradient(#3a2b1d 1.5px,transparent 2px) 0 0/22px 22px}
+.soil h3{font:700 24px "Pixelify Sans",monospace;color:var(--cream);margin:0 0 4px}
+.soil .sub{color:#cdbf9c;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border-radius:4px;overflow:hidden;display:flex;flex-direction:column;border:3px solid transparent}
+.card:hover{border-color:var(--cream)}
+.card.on{border-color:#e07a2e}
+.card img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;image-rendering:pixelated;background:#86c5f2}
+.card .b{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px}
+.card .t{display:flex;align-items:baseline;gap:10px}
+.card .t b{font:700 20px/1.1 "Pixelify Sans",monospace}
+.card .t span{font:700 14px "Pixelify Sans",monospace;color:var(--grassdk);white-space:nowrap}
+.card .e{font-weight:700;font-size:15px}
+.card p{margin:0;font-size:15px;color:var(--muted)}
+.card .play{font:700 13px "Pixelify Sans",monospace;color:#e07a2e}
+footer{color:#cdbf9c;font-size:14px;margin-top:28px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}.info h2{font-size:26px}}
+@media(prefers-reduced-motion:no-preference){.card{transition:transform .15s,border-color .15s}.card:hover{transform:translateY(-3px)}}
+</style>
+</head>
+<body>
+<header class="sky">
+  <div class="wrap">
+    <div class="top">
+      <h1>De Eeuwige Wandelaar</h1>
+      <p>Hij wandelt, hij groet, en het loopt telkens absurd af. Vijftien afleveringen van 30 seconden, allemaal op één plek.</p>
+    </div>
+    <div class="stage">
+      <div class="tv"><video id="vid" controls playsinline preload="metadata"></video></div>
+      <div class="info" aria-live="polite">
+        <div class="num" id="num"></div>
+        <h2 id="title"></h2>
+        <div class="end" id="end"></div>
+        <p class="txt" id="txt"></p>
+        <div class="ctl">
+          <button id="prev" aria-label="Vorige aflevering">◀ Vorige</button>
+          <button id="next" aria-label="Volgende aflevering">Volgende ▶</button>
+          <button id="rnd">Verras me</button>
+          <label class="chk"><input type="checkbox" id="all" checked> Alles na elkaar</label>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="grass"></div>
+</header>
+<main class="soil">
+  <div class="wrap">
+    <h3>Alle afleveringen</h3>
+    <p class="sub">Klik op een aflevering om ze bovenaan af te spelen. Met de pijltjestoetsen ga je naar de vorige of volgende.</p>
+    <div class="grid" id="grid"></div>
+    <footer>Pixelanimatie met eigen chiptunemuziek, 1920×1080, 30 seconden per aflevering. Elk verhaal eindigt met "Einde." en een nieuwe wandelaar die het beeld in stapt.</footer>
+  </div>
+</main>
+<script>
+{
+  const EPS = [
+    [1, 'piano', 'De piano', 'Plat onder een vleugelpiano', 'Hij groet een roodborstje en een schaap. Onder hem groeit een schaduw. Hij kijkt omhoog, groet de lucht… en er valt een vleugelpiano.'],
+    [2, 'beleefd', 'Te beleefd', 'Wordt een ster', 'Bij elke groet gaat zijn hoed hoger. Bij de laatste blijft hij gaan: het hoedje trekt hem als een ballon de ruimte in, en daar wordt hij een ster.'],
+    [3, 'beek', 'De beek', 'Opgeslokt door een walvis', 'Op het bruggetje groet hij de springende visjes. Dan komen er belletjes… en schiet er een walvis uit de piepkleine beek. Zijn hoed komt nog even boven via de spuitstraal.'],
+    [4, 'rand', 'De rand', 'De leegte in', 'Hij groet een bordje "Einde van de wereld", stapt over de rand en loopt gewoon door in de leegte. Hij kijkt naar beneden, groet de kijker en valt.'],
+    [5, 'ster', 'De vallende ster', 'Verkoold door een ster', '\'s Nachts groet hij een vallende ster. Die keert om, komt terug en landt precies op hem. Verkoold knippert hij nog twee keer met zijn ogen en valt dan uiteen.'],
+    [6, 'paddenstoel', 'De paddenstoel', 'Kop-eerst in de grond', 'Hij springt op een reuzenpaddenstoel en veert steeds hoger (en groet in de lucht), tot hij uit beeld verdwijnt. Even later boort hij zich kop-eerst in de grond. Zijn hoed dwarrelt neer op zijn laars.'],
+    [7, 'gat', 'Het gat', 'In een levend gat gevallen', 'Een levend gat glijdt voor zijn voeten. Hij groet het en springt er netjes over. Het gat sluipt terug en hij valt erin. Later komt de mol met zijn hoedje op uit het gat om te groeten.'],
+    [8, 'regenwolk', 'De regenwolk', 'Gekrompen tot één pixel', 'Een regenwolkje volgt hem en regent alleen op hem. Bij elke groet krimpt hij verder, tot hij nog één pixel groot is. Een roodborstje pikt hem op.'],
+    [9, 'fout', 'De fout', 'Gewist', 'Er verschijnen kopieën van hem die allemaal synchroon wandelen en groeten. Alles bevriest, een foutmelding verschijnt, iemand klikt op "Afsluiten" en hij wordt van boven naar onder gewist.'],
+    [10, 'sneeuwbal', 'De sneeuwbal', 'Meegerold in een sneeuwbal', 'In een besneeuwde wereld groet hij een sneeuwpop en een den. Een sneeuwbal rolt van de bergen, wordt steeds groter en neemt hem mee, met zijn laarzen eruit. In de verte een klap, en zijn hoed vliegt terug.'],
+    [11, 'dominosteen', 'De dominosteen', 'Plat onder een dominosteen', 'Zijn groet doet een reuzendominosteen omvallen. De ketting loopt de hele wereld rond en komt van achteren terug: de laatste steen valt op hem. Zijn laarzen steken eronderuit, zijn hoed springt erbovenop.'],
+    [12, 'deur', 'De deur', 'Is nu een deur', 'Midden in de wei staat een deur. Hij groet, klopt, en de deur gaat open naar een sterrenhemel. Hij stapt erin, de deur slaat dicht… en krijgt benen, zet zijn hoed op, groet en wandelt weg.'],
+    [13, 'kauwgom', 'De kauwgom', 'Plakt er nog steeds', 'Hij groet een bordje "Pas op: kauwgom" en stapt er meteen in. Hij trekt tot de kauwgom hem als een katapult terugschiet, de wereld rond, over ons hoofd… en weer precies in de kauwgom.'],
+    [14, 'vliegenmepper', 'De vliegenmepper', 'Vastgeplakt aan de mepper', 'Een vlieg zoemt rond zijn hoofd. Een reuzenvliegenmepper slaat twee keer mis. Hij groet de mepper beleefd, en de derde klap neemt hem mee als een sticker. De vlieg groet met zijn hoed.'],
+    [15, 'tovenaar', 'De tovenaar', 'Weggeniesd', 'Een tovenaar groet terug en tovert hem om in een kikker, een kip, een theepot… en weer terug. Opgelucht groet hij. Dan moet de tovenaar niezen.'],
+  ].map(([n, id, title, end, txt]) => ({ n, id, title, end, txt, file: n + '-' + id }));
+
+  const $ = (id) => document.getElementById(id);
+  const vid = $('vid'), grid = $('grid');
+  let cur = 0;
+
+  grid.innerHTML = EPS.map((e, i) => `<button class="card" data-i="${i}" aria-label="Aflevering ${e.n}: ${e.title}">
+      <img src="posters/${e.file}.jpg" alt="" loading="lazy" width="640" height="360">
+      <span class="b"><span class="t"><span>#${e.n}</span><b>${e.title}</b></span>
+      <span class="e">${e.end}</span><p>${e.txt}</p></span></button>`).join('');
+  const cards = [...grid.children];
+
+  function show(i, play, scroll) {
+    cur = (i + EPS.length) % EPS.length;
+    const e = EPS[cur];
+    vid.src = 'videos/' + e.file + '.mp4';
+    vid.poster = 'posters/' + e.file + '.jpg';
+    $('num').textContent = 'Aflevering ' + e.n + ' van ' + EPS.length;
+    $('title').textContent = e.title;
+    $('end').textContent = 'Einde: ' + e.end.toLowerCase();
+    $('txt').textContent = e.txt;
+    cards.forEach((c, k) => c.classList.toggle('on', k === cur));
+    if (location.hash !== '#ep-' + e.n) history.replaceState(null, '', '#ep-' + e.n);
+    if (play) vid.play().catch(() => {});
+    if (scroll) document.querySelector('.stage').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }
+  grid.addEventListener('click', (ev) => { const c = ev.target.closest('.card'); if (c) show(+c.dataset.i, true, true); });
+  $('prev').onclick = () => show(cur - 1, true);
+  $('next').onclick = () => show(cur + 1, true);
+  $('rnd').onclick = () => { let k; do { k = Math.floor(Math.random() * EPS.length); } while (k === cur); show(k, true); };
+  vid.addEventListener('ended', () => { if ($('all').checked) show(cur + 1, true); });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.target === vid || ev.target.closest('input,textarea')) return;
+    if (ev.key === 'ArrowRight') { show(cur + 1, true); ev.preventDefault(); }
+    if (ev.key === 'ArrowLeft') { show(cur - 1, true); ev.preventDefault(); }
+  });
+  const fromHash = () => { const m = /^#ep-(\d+)$/.exec(location.hash); const k = m ? EPS.findIndex((e) => e.n === +m[1]) : -1; return k < 0 ? 0 : k; };
+  window.addEventListener('hashchange', () => show(fromHash(), false));
+  show(fromHash(), false);
+}
+</script>
+</body>
+</html>
