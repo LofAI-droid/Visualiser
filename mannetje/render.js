@@ -13,6 +13,7 @@ const dir = __dirname;
 require(path.join(dir, 'engine.js'));
 require(path.join(dir, 'episodes.js'));
 require(path.join(dir, 'episodes2.js'));
+require(path.join(dir, 'episodes3.js'));
 const A = require(path.join(dir, 'audio.js'));
 const M = globalThis.MANNETJE;
 
@@ -41,20 +42,29 @@ fs.mkdirSync(out, { recursive: true });
     }
     const wavFile = path.join(out, name + '.wav');
     fs.writeFileSync(wavFile, Buffer.from(A.wav(A.synth(M.soundPlan(ep)))));
+    // Render in parallel parts (one browser page each), then join them and add the sound.
+    const n = M.DUR * M.FPS, parts = +(process.env.PARTS || 4), per = Math.ceil(n / parts);
+    const part = async (k) => {
+      const pg = k === 0 ? page : await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+      if (k) await pg.goto('file://' + path.join(dir, 'index.html') + '?render');
+      const file = path.join(out, name + '-part' + k + '.mp4');
+      const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(M.FPS), '-i', '-',
+        '-c:v', 'libx264', '-preset', 'medium', '-tune', 'animation', '-crf', '20', '-pix_fmt', 'yuv420p', file], { stdio: ['pipe', 'inherit', 'inherit'] });
+      const done = new Promise((res, rej) => ff.on('close', (code) => (code ? rej(new Error('ffmpeg ' + code)) : res())));
+      for (let i = k * per; i < Math.min(n, (k + 1) * per); i++) {
+        const url = await pg.evaluate(([ii, tt]) => { window.renderAt(ii, tt); return document.getElementById('cv').toDataURL('image/png'); }, [idx, i / M.FPS]);
+        if (!ff.stdin.write(Buffer.from(url.split(',')[1], 'base64'))) await new Promise((r) => ff.stdin.once('drain', r));
+      }
+      ff.stdin.end(); await done; if (k) await pg.close(); return file;
+    };
+    const files = await Promise.all([...Array(parts).keys()].map(part));
+    const lst = path.join(out, name + '-parts.txt');
+    fs.writeFileSync(lst, files.map((f) => "file '" + f + "'").join('\n'));
     const mp4 = path.join(out, name + '.mp4');
-    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(M.FPS), '-i', '-', '-i', wavFile,
-      '-c:v', 'libx264', '-preset', 'medium', '-tune', 'animation', '-crf', '20', '-pix_fmt', 'yuv420p',
-      '-c:a', 'aac', '-b:a', '160k', '-t', String(M.DUR), '-movflags', '+faststart', mp4], { stdio: ['pipe', 'inherit', 'inherit'] });
-    const done = new Promise((res, rej) => ff.on('close', (code) => (code ? rej(new Error('ffmpeg ' + code)) : res())));
-    const n = M.DUR * M.FPS;
-    for (let i = 0; i < n; i++) {
-      const buf = Buffer.from((await grab(i / M.FPS)).split(',')[1], 'base64');
-      if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
-      if (i % 150 === 0) process.stdout.write('\r' + name + ' ' + Math.round((i / n) * 100) + '%  ');
-    }
-    ff.stdin.end();
-    await done;
-    fs.unlinkSync(wavFile);
+    await new Promise((res, rej) => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-i', wavFile,
+      '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-t', String(M.DUR), '-movflags', '+faststart', mp4], { stdio: 'inherit' })
+      .on('close', (code) => (code ? rej(new Error('ffmpeg ' + code)) : res())));
+    [...files, lst, wavFile].forEach((f) => fs.unlinkSync(f));
     console.log('\r' + name + ' -> ' + path.relative(process.cwd(), mp4));
   }
   await browser.close();
